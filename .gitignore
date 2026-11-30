@@ -1,0 +1,29 @@
+# Generated builds, installers, downloaded toolchains and local archives
+/build/
+/dist/
+/installer-output/
+/qa/
+/tools/
+/local-only/
+/WindowShade-portable.zip
+
+# Visual Studio / MSBuild / Python
+**/bin/
+**/obj/
+.vs/
+.vscode/
+*.user
+*.suo
+__pycache__/
+*.py[cod]
+
+# Personal settings, credentials and signing material
+**/data/
+.env
+.env.*
+!.env.example
+*.pfx
+*.p12
+*.key
+*.log
+*.tmp

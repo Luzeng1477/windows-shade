@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <?ifdef QaBuild ?>
+    <?define UpgradeId = "06475167-D03B-40F3-9066-752D37F4DFEE" ?>
+    <?define DisplayName = "窗影自动测试" ?>
+    <?define MenuFolder = "窗影自动测试" ?>
+    <?define RegistryRoot = "Software\WindowShade-AutomatedQA" ?>
+    <?define RunName = "WindowShade-AutomatedQA" ?>
+    <?define MainComponentId = "2A18BDBC-78D8-4754-A25D-C9C9A98B07EF" ?>
+  <?else ?>
+    <?define UpgradeId = "E0C48EA8-1A4F-4E91-A3DF-812693CE8A29" ?>
+    <?define DisplayName = "窗影" ?>
+    <?define MenuFolder = "窗影" ?>
+    <?define RegistryRoot = "Software\WindowShade" ?>
+    <?define RunName = "WindowShade" ?>
+    <?define MainComponentId = "DC13185E-A5BD-46F0-A373-C6EC952EC87B" ?>
+  <?endif ?>
+  <Product Id="*" Name="$(var.DisplayName)" Language="2052" Codepage="936" Version="$(var.ProductVersion)" Manufacturer="Window Shade" UpgradeCode="$(var.UpgradeId)">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser" InstallPrivileges="limited" Platform="x64" SummaryCodepage="936" Description="窗影 · 指定窗口局部调暗工具"/>
+    <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="已安装更新版本的窗影，请使用较新安装包。" Schedule="afterInstallInitialize"/>
+    <MediaTemplate EmbedCab="yes"/>
+    <Icon Id="AppIcon.ico" SourceFile="$(var.ProjectRoot)\assets\window-shade.ico"/>
+    <Property Id="ARPPRODUCTICON" Value="AppIcon.ico"/>
+    <Property Id="ARPNOMODIFY" Value="1"/>
+    <SetProperty Id="ARPINSTALLLOCATION" Value="[INSTALLDIR]" After="CostFinalize" Sequence="execute"/>
+    <Property Id="MSIRESTARTMANAGERCONTROL" Value="Disable"/>
+    <Property Id="INSTALLDIR" Secure="yes"><RegistrySearch Id="PreviousInstallPath" Root="HKCU" Key="$(var.RegistryRoot)" Name="InstallPath" Type="raw"/></Property>
+    <Property Id="ADD_DESKTOP" Secure="yes"><RegistrySearch Id="SavedDesktop" Root="HKCU" Key="$(var.RegistryRoot)" Name="DesktopShortcut" Type="raw"/></Property>
+    <Property Id="AUTO_START" Secure="yes"><RegistrySearch Id="SavedAutostart" Root="HKCU" Key="$(var.RegistryRoot)" Name="AutoStart" Type="raw"/></Property>
+    <Property Id="NETFRAMEWORKRELEASE"><RegistrySearch Id="DetectFramework" Root="HKLM" Key="SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full" Name="Release" Type="raw" Win64="yes"/></Property>
+    <Property Id="WINDOWSBUILD"><RegistrySearch Id="WindowsBuild" Root="HKLM" Key="SOFTWARE\Microsoft\Windows NT\CurrentVersion" Name="CurrentBuildNumber" Type="raw" Win64="yes"/></Property>
+    <Condition Message="窗影需要 Windows 10/11（64 位）和 Microsoft .NET Framework 4.8 或更高版本。">Installed OR (VersionNT64 AND WINDOWSBUILD &gt;= 17763 AND NETFRAMEWORKRELEASE &gt;= "#528040")</Condition>
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="LocalAppDataFolder"><Directory Id="UserPrograms" Name="Programs"><Directory Id="INSTALLDIR" Name="WindowShade">
+        <Component Id="MainApp" Guid="$(var.MainComponentId)" Win64="yes">
+          <File Id="MainExe" Source="$(var.AppBuildRoot)\WindowShade.exe"/>
+          <File Id="AppConfig" Source="$(var.AppBuildRoot)\WindowShade.exe.config"/>
+          <File Id="Readme" Source="$(var.ProjectRoot)\installer\安装版使用说明.txt" Name="使用说明.txt"/>
+          <RegistryValue Root="HKCU" Key="$(var.RegistryRoot)" Name="InstallPath" Value="[INSTALLDIR]" Type="string" KeyPath="yes"/>
+          <RemoveFolder Id="RemoveInstallDirectory" Directory="INSTALLDIR" On="uninstall"/>
+        </Component>
+      </Directory></Directory></Directory>
+      <Directory Id="ProgramMenuFolder"><Directory Id="AppMenu" Name="$(var.MenuFolder)">
+        <Component Id="MenuShortcuts" Guid="*" Win64="yes">
+          <Shortcut Id="StartApp" Directory="AppMenu" Name="窗影.lnk" Target="[#MainExe]" WorkingDirectory="INSTALLDIR" Icon="AppIcon.ico" IconIndex="0" Description="窗影 · 指定窗口局部调暗"/>
+          <Shortcut Id="StartReadme" Directory="AppMenu" Name="使用说明.lnk" Target="[#Readme]" WorkingDirectory="INSTALLDIR"/>
+          <RemoveFolder Id="RemoveAppMenu" On="uninstall"/>
+          <RegistryValue Root="HKCU" Key="$(var.RegistryRoot)" Name="StartMenu" Value="1" Type="string" KeyPath="yes"/>
+        </Component>
+      </Directory></Directory>
+      <Directory Id="DesktopFolder">
+        <Component Id="DesktopShortcut" Guid="*" Win64="yes">
+          <Shortcut Id="DesktopApp" Directory="DesktopFolder" Name="$(var.DisplayName).lnk" Target="[#MainExe]" WorkingDirectory="INSTALLDIR" Icon="AppIcon.ico" IconIndex="0"/>
+          <RegistryValue Root="HKCU" Key="$(var.RegistryRoot)" Name="DesktopShortcut" Value="1" Type="string" KeyPath="yes"/>
+        </Component>
+      </Directory>
+    </Directory>
+    <DirectoryRef Id="INSTALLDIR"><Component Id="AutoStartRegistry" Guid="*" Win64="yes">
+      <RegistryValue Root="HKCU" Key="Software\Microsoft\Windows\CurrentVersion\Run" Name="$(var.RunName)" Value="&quot;[INSTALLDIR]WindowShade.exe&quot; --tray" Type="string"/>
+      <RegistryValue Root="HKCU" Key="$(var.RegistryRoot)" Name="AutoStart" Value="1" Type="string" KeyPath="yes"/>
+    </Component></DirectoryRef>
+    <Feature Id="Core" Title="窗影" Level="1" Absent="disallow"><ComponentRef Id="MainApp"/><ComponentRef Id="MenuShortcuts"/></Feature>
+    <Feature Id="Desktop" Title="桌面快捷方式" Level="200"><Condition Level="1">ADD_DESKTOP = "1"</Condition><ComponentRef Id="DesktopShortcut"/></Feature>
+    <Feature Id="Startup" Title="开机启动" Level="200"><Condition Level="1">AUTO_START = "1"</Condition><ComponentRef Id="AutoStartRegistry"/></Feature>
+    <UIRef Id="WindowShadeUI"/>
+    <Property Id="WIXUI_INSTALLDIR" Value="INSTALLDIR"/>
+  </Product>
+</Wix>
+
