@@ -53,6 +53,16 @@ try {
     $trayTest = Start-Process -FilePath $appPath -ArgumentList '--tray-self-test' -WindowStyle Hidden -PassThru -Wait
     if ($trayTest.ExitCode -ne 0) { throw 'Installed native tray lifecycle check failed.' }
     Copy-Item -LiteralPath (Join-Path $installDirectory 'tray-self-test-result.txt') -Destination 'qa/installed-tray-tests.txt' -Force
+    $followStatus = 'NOT TESTED'
+    try {
+        $followTest = Start-Process -FilePath $appPath -ArgumentList '--follow-self-test' -WindowStyle Hidden -PassThru -Wait
+        Copy-Item -LiteralPath (Join-Path $installDirectory 'follow-self-test-result.txt') -Destination 'qa/installed-follow-tests.txt' -Force
+        if ($followTest.ExitCode -ne 0) { throw 'Installed event-driven follow checks failed.' }
+        $followStatus = 'PASS: installed native event-driven follow checks'
+    } catch {
+        $followStatus = 'BLOCKED/FAILED: ' + $_.Exception.Message
+        Write-Warning $followStatus
+    }
     $uninstallLog = Join-Path $root 'qa/msi-uninstall.log'
     $remove = Start-Process -FilePath $installer -ArgumentList ('/x ' + $productCode + ' /qn /norestart /L*v "' + $uninstallLog + '"') -WindowStyle Hidden -PassThru -Wait
     if ($remove.ExitCode -notin @(0,3010)) { throw "MSI uninstall failed: $($remove.ExitCode). See $uninstallLog" }
@@ -60,6 +70,7 @@ try {
     if (Get-ItemProperty -LiteralPath 'HKCU:/Software/WindowShade-AutomatedQA' -Name 'InstallPath' -ErrorAction SilentlyContinue) { throw 'QA install marker remained after uninstall.' }
     $menuPath = Join-Path ([Environment]::GetFolderPath('Programs')) '窗影自动测试/窗影.lnk'
     if (Test-Path -LiteralPath $menuPath) { throw 'QA Start Menu shortcut remained after uninstall.' }
-    @('PASS: MSI current-user install, registration, default autostart disabled, native Windows Installer uninstallation and shortcut cleanup.', $launchStatus, 'PASS: 6 installed native tray lifecycle checks') | Set-Content -LiteralPath 'qa/msi-test-result.txt'
+    @('PASS: MSI current-user install, registration, default autostart disabled, native Windows Installer uninstallation and shortcut cleanup.', $launchStatus, 'PASS: 6 installed native tray lifecycle checks', $followStatus) | Set-Content -LiteralPath 'qa/msi-test-result.txt'
     Get-Content -LiteralPath 'qa/msi-test-result.txt'
+    if ($launchStatus -notlike 'PASS:*' -or $followStatus -notlike 'PASS:*') { throw 'Installed app checks did not all pass. See qa results.' }
 } finally { Pop-Location }

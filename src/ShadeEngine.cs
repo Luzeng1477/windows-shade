@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Drawing;
+using System.Diagnostics;
 using System.Linq;
 using System.Windows.Threading;
 using Forms=System.Windows.Forms;
@@ -17,33 +18,93 @@ namespace WindowShade {
    double alpha=(double)rule.Darkness/100;if(Math.Abs(Opacity-alpha)>.001)Opacity=alpha;
    bool targetTop=(Native.GetWindowLongPtr(Target,Native.ExStyle).ToInt64()&Native.Topmost)!=0;
    if(TopMost!=targetTop)TopMost=targetTop;
-   if(!Visible)Show();
+   // Position the hidden form before showing it, so a newly created mask never
+   // flashes at the default desktop position.
+   if(!Visible){Bounds=bounds;Show();}
    IntPtr previous=Native.GetWindow(Target,3); // GW_HWNDPREV: window immediately above target.
    if(previous==Handle){if(Bounds!=bounds)Native.SetWindowPos(Handle,IntPtr.Zero,bounds.X,bounds.Y,bounds.Width,bounds.Height,Native.NoActivate|Native.NoOwnerZOrder|4);}
    else Native.SetWindowPos(Handle,previous==IntPtr.Zero?(targetTop?new IntPtr(-1):IntPtr.Zero):previous,bounds.X,bounds.Y,bounds.Width,bounds.Height,Native.NoActivate|Native.NoOwnerZOrder);
   }
  }
  internal sealed class ShadeEngine : IDisposable {
-  private readonly ObservableCollection<Rule> rules;private readonly Dictionary<IntPtr,ShadeForm> shades=new Dictionary<IntPtr,ShadeForm>();private readonly DispatcherTimer timer;private List<WindowInfo> candidates=new List<WindowInfo>();private DateTime lastDiscovery=DateTime.MinValue;
+  private readonly ObservableCollection<Rule> rules;
+  private readonly Dictionary<IntPtr,ShadeForm> shades=new Dictionary<IntPtr,ShadeForm>();
+  private readonly Dictionary<IntPtr,Rule> bindings=new Dictionary<IntPtr,Rule>();
+  private readonly HashSet<IntPtr> dirty=new HashSet<IntPtr>();
+  private readonly DispatcherTimer timer,frameTimer,discoveryTimer;
+  private readonly WindowEvents events;
+  private readonly Func<List<WindowInfo>> discover;
+  private List<WindowInfo> candidates=new List<WindowInfo>();
+  private bool disposed,updating,updateAll;
+  private readonly Stopwatch lastFrame=Stopwatch.StartNew();
+  private DispatcherOperation pendingFrame;
+  internal int DiscoveryCount {get;private set;}
+  internal int EventBatchCount {get;private set;}
+  internal bool EventHooksAvailable {get{return events.Available;}}
+  internal Rectangle OverlayBounds(IntPtr target){ShadeForm shade;return shades.TryGetValue(target,out shade)&&shade.Visible?shade.Bounds:Rectangle.Empty;}
+  internal IntPtr OverlayHandle(IntPtr target){ShadeForm shade;return shades.TryGetValue(target,out shade)?shade.Handle:IntPtr.Zero;}
   internal bool Paused;internal string EditingRule;internal int ActiveCount;internal string LastError;
-  internal ShadeEngine(ObservableCollection<Rule> rules){this.rules=rules;timer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(70)};timer.Tick+=delegate{Tick();};timer.Start();}
-  internal void Rescan(){lastDiscovery=DateTime.MinValue;Tick();}
+  internal ShadeEngine(ObservableCollection<Rule> rules):this(rules,delegate{return Native.Windows(false);},false){}
+  // The alternate source is for isolated integration checks using only test windows.
+  internal ShadeEngine(ObservableCollection<Rule> rules,Func<List<WindowInfo>> discover,bool includeOwnEvents){
+   this.rules=rules;this.discover=discover;
+   frameTimer=new DispatcherTimer(DispatcherPriority.Render){Interval=TimeSpan.FromMilliseconds(16)};
+   frameTimer.Tick+=delegate{frameTimer.Stop();if(disposed)return;EventBatchCount++;Flush();};
+   discoveryTimer=new DispatcherTimer(DispatcherPriority.Background){Interval=TimeSpan.FromMilliseconds(250)};
+   discoveryTimer.Tick+=delegate{discoveryTimer.Stop();Rescan();};
+   events=new WindowEvents(OnWindowEvent,includeOwnEvents);
+   // Some applications change styles/Z order without emitting useful WinEvents.
+   // Verify cached targets at 4 Hz; expensive discovery remains at 1.5 seconds.
+   timer=new DispatcherTimer(DispatcherPriority.Background){Interval=TimeSpan.FromMilliseconds(events.Available?250:70)};
+   timer.Tick+=delegate{if(Paused||rules.Count==0)return;if((DateTime.UtcNow-lastFallbackDiscovery).TotalMilliseconds>=1500)Rescan();else Tick();};
+   timer.Start();Rescan();
+  }
+  private DateTime lastFallbackDiscovery=DateTime.MinValue;
+  private void OnWindowEvent(IntPtr target,uint kind){
+   if(disposed||Paused||rules.Count==0)return;
+   if(shades.Values.Any(s=>s.IsHandleCreated&&s.Handle==target))return;
+   if(kind==3||kind==0x8004){updateAll=true;QueueFrame();}
+   if(bindings.ContainsKey(target)){
+    dirty.Add(target);QueueFrame();
+    if(kind==0x8001||kind==0x8003||kind==0x8017){ShadeForm shade;if(shades.TryGetValue(target,out shade))shade.Hide();}
+   }
+   // Discovery is debounced independently: moving a window never scans processes.
+   if(kind==0x8000||kind==0x8001||kind==0x8002||kind==0x8018){if(!discoveryTimer.IsEnabled)discoveryTimer.Start();}
+  }
+  private void QueueFrame(){
+   if(frameTimer.IsEnabled||pendingFrame!=null)return;
+   double delay=16-lastFrame.Elapsed.TotalMilliseconds;
+   if(delay<=0){pendingFrame=frameTimer.Dispatcher.BeginInvoke(DispatcherPriority.Render,new Action(delegate{pendingFrame=null;if(disposed)return;EventBatchCount++;Flush();}));}
+   else{frameTimer.Interval=TimeSpan.FromMilliseconds(Math.Max(1,delay));frameTimer.Start();}
+  }
+  internal void Rescan(){if(disposed)return;try{candidates=rules.Count==0?new List<WindowInfo>():discover();DiscoveryCount++;lastFallbackDiscovery=DateTime.UtcNow;Tick();}catch(Exception ex){Fail(ex);}}
   internal IntPtr TargetFor(Rule rule){var found=candidates.Where(rule.Matches).OrderByDescending(w=>w.Handle==rule.PreferredHandle).ThenByDescending(w=>w.Area).FirstOrDefault();return found==null?IntPtr.Zero:found.Handle;}
-  internal void Tick(){try{
-   if((DateTime.UtcNow-lastDiscovery).TotalMilliseconds>800){candidates=Native.Windows(false);lastDiscovery=DateTime.UtcNow;}
-   var desired=new HashSet<IntPtr>();ActiveCount=0;
-   foreach(var rule in rules){int count=0;var matches=candidates.Where(rule.Matches).OrderByDescending(w=>w.Handle==rule.PreferredHandle).ThenByDescending(w=>w.Area);IEnumerable<WindowInfo> targets=rule.AllWindows?matches:matches.Take(1);
-    foreach(var target in targets){if(!Native.IsWindow(target.Handle))continue;desired.Add(target.Handle);ShadeForm shade;
-     if(!shades.TryGetValue(target.Handle,out shade)){if(Paused||!rule.Enabled||rule.Darkness==0||EditingRule==rule.Id)continue;shade=new ShadeForm(target.Handle,rule.Id);shades[target.Handle]=shade;}
-     if(Paused||!rule.Enabled||rule.Darkness==0||EditingRule==rule.Id){shade.Hide();continue;}
-     shade.Follow(rule);if(shade.Visible){count++;ActiveCount++;}
-    }
+  internal void Tick(){if(disposed)return;try{
+   bindings.Clear();
+   foreach(var rule in rules){
+    var matches=candidates.Where(rule.Matches).OrderByDescending(w=>w.Handle==rule.PreferredHandle).ThenByDescending(w=>w.Area);
+    foreach(var target in (rule.AllWindows?(IEnumerable<WindowInfo>)matches:matches.Take(1))){if(Native.IsWindow(target.Handle)&&!bindings.ContainsKey(target.Handle))bindings.Add(target.Handle,rule);}
+   }
+   foreach(var h in shades.Keys.ToList()){if(!bindings.ContainsKey(h)||!Native.IsWindow(h)){shades[h].Dispose();shades.Remove(h);}}
+   updateAll=true;Flush();
+  }catch(Exception ex){Fail(ex);}}
+  private void Flush(){if(disposed||updating)return;updating=true;try{
+   // Snapshot before touching native windows; queued callbacks may be reentrant.
+   var targets=updateAll?bindings.Keys.ToArray():dirty.ToArray();updateAll=false;dirty.Clear();
+   foreach(var target in targets){Rule rule;if(!bindings.TryGetValue(target,out rule))continue;ShadeForm shade;
+    bool enabled=!Paused&&rule.Enabled&&rule.Darkness>0&&EditingRule!=rule.Id&&Native.Usable(target);
+    if(!shades.TryGetValue(target,out shade)){if(!enabled)continue;shade=new ShadeForm(target,rule.Id);shades.Add(target,shade);}
+    if(enabled)shade.Follow(rule);else shade.Hide();
+   }
+   ActiveCount=0;
+   foreach(var rule in rules){int count=bindings.Count(pair=>pair.Value==rule&&shades.ContainsKey(pair.Key)&&shades[pair.Key].Visible);ActiveCount+=count;
     rule.Info=Paused?"已全部暂停":!rule.Enabled?"规则已停用":rule.Darkness==0?"暗度 0% · 无遮罩":count>0?"暗度 "+rule.Darkness+"% · 跟随 "+count+" 个窗口":"等待窗口 / 窗口已最小化";
    }
-   foreach(var h in shades.Keys.ToList()){if(!desired.Contains(h)||!Native.IsWindow(h)){shades[h].Dispose();shades.Remove(h);}}
-  }catch(Exception ex){LastError="窗口跟随异常："+ex.GetType().Name;foreach(var shade in shades.Values)shade.Hide();}}
-  internal void HideAll(){foreach(var shade in shades.Values)shade.Hide();ActiveCount=0;}
-  public void Dispose(){timer.Stop();foreach(var shade in shades.Values)shade.Dispose();shades.Clear();}
+   LastError=null;
+  }catch(Exception ex){Fail(ex);}finally{lastFrame.Restart();updating=false;if(dirty.Count>0||updateAll)QueueFrame();}}
+  private void Fail(Exception ex){LastError="窗口跟随异常："+ex.GetType().Name;HideAll();}
+  internal void HideAll(){frameTimer.Stop();if(pendingFrame!=null){pendingFrame.Abort();pendingFrame=null;}dirty.Clear();updateAll=false;foreach(var shade in shades.Values)shade.Hide();ActiveCount=0;}
+  public void Dispose(){if(disposed)return;disposed=true;events.Dispose();timer.Stop();HideAll();discoveryTimer.Stop();foreach(var shade in shades.Values)shade.Dispose();shades.Clear();bindings.Clear();dirty.Clear();}
  }
  internal sealed class RegionEditor : Forms.Form {
   private readonly Rectangle targetBounds;internal Rectangle Chosen;internal bool Accepted;

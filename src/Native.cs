@@ -8,12 +8,16 @@ using System.Drawing;
 namespace WindowShade {
  internal static class Native {
   internal delegate bool EnumProc(IntPtr handle,IntPtr param);
+  internal delegate void WinEventProc(IntPtr hook,uint eventType,IntPtr window,int objectId,int childId,uint thread,uint time);
+  [DllImport("user32.dll",SetLastError=true)] internal static extern IntPtr SetWinEventHook(uint first,uint last,IntPtr module,WinEventProc callback,uint process,uint thread,uint flags);
+  [DllImport("user32.dll")] internal static extern bool UnhookWinEvent(IntPtr hook);
   [StructLayout(LayoutKind.Sequential)] internal struct RECT { public int Left,Top,Right,Bottom; public Rectangle ToRectangle(){return Rectangle.FromLTRB(Left,Top,Right,Bottom);} }
   [StructLayout(LayoutKind.Sequential)] internal struct POINT { public int X,Y; }
   [DllImport("user32.dll")] internal static extern bool EnumWindows(EnumProc callback,IntPtr param);
   [DllImport("user32.dll")] internal static extern bool IsWindow(IntPtr h);
   [DllImport("user32.dll")] internal static extern bool IsWindowVisible(IntPtr h);
   [DllImport("user32.dll")] internal static extern bool IsIconic(IntPtr h);
+  [DllImport("user32.dll")] internal static extern bool ShowWindow(IntPtr h,int command);
   [DllImport("user32.dll")] internal static extern bool GetWindowRect(IntPtr h,out RECT rect);
   [DllImport("user32.dll")] internal static extern bool GetClientRect(IntPtr h,out RECT rect);
   [DllImport("user32.dll")] internal static extern bool ClientToScreen(IntPtr h,ref POINT point);

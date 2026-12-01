@@ -22,6 +22,7 @@ namespace WindowShade {
   [STAThread] private static int Main(string[] args){
    if(args.Contains("--self-test"))return SelfTest.Run();
    if(args.Contains("--tray-self-test"))return TraySelfTest.Run();
+   if(args.Contains("--follow-self-test"))return FollowSelfTest.Run();
    if(args.Length>=2&&args[0]=="--import-settings"){try{SettingsStore.ForApplication().MigrateFrom(args[1]);return 0;}catch{return 2;}}
    try{
     var app=new System.Windows.Application();app.ShutdownMode=ShutdownMode.OnExplicitShutdown;

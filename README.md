@@ -1,6 +1,6 @@
 # 窗影 · Window Shade
 
-Windows 窗口局部调暗工具。当前版本 **1.1.2**，提供标准 **MSI 当前用户安装包**。完整源码、图标原图、构建脚本及安装脚本均保存在本项目中。
+Windows 窗口局部调暗工具。当前版本 **1.1.3**，提供标准 **MSI 当前用户安装包**。完整源码、图标原图、构建脚本及安装脚本均保存在本项目中。
 
 独立的 Windows 桌面项目，不依赖在线服务。普通用户见 [基础使用教程](docs/usage.md)，版本取舍与测试记录见 [项目历史](docs/project-history.md)。
 
@@ -12,7 +12,7 @@ Windows 窗口局部调暗工具。当前版本 **1.1.2**，提供标准 **MSI �
 
 ## 直接安装和使用
 
-安装包：`installer-output/WindowShade-1.1.2-x64.msi`。
+安装包：`installer-output/WindowShade-1.1.3-x64.msi`。
 
 1. 从托盘退出旧便携版窗影，避免新旧程序同时运行。
 2. 双击 MSI，按中文向导选择安装位置。
@@ -50,7 +50,7 @@ Windows 窗口局部调暗工具。当前版本 **1.1.2**，提供标准 **MSI �
 限制：
 
 - 调暗降低可读性，不是物理侧视防窥或截图/录屏保护。
-- 约 70ms 更新位置、约 800ms 扫描窗口增减，刚出现的窗口可能短暂未遮罩。
+- 窗口事件触发跟随，高频事件按约 16ms 合并；250ms 检查已跟踪窗口，1.5 秒扫描兜底。新窗口发现有短暂延迟，不能保证拖动时零露边。
 - 独占全屏、受保护视频、特殊浮窗、管理员软件，以及多显示器混合 DPI 需要逐项实测。
 - 腾讯视频先使用普通窗口或无边框模式测试；其他进程的独立播放器/预览窗需单独关联。
 - 同一程序多个相似窗口时，优先跟随本次选中的窗口；重启后默认选匹配窗口中较大的一个。
@@ -134,7 +134,7 @@ build/app/WindowShade.exe.config
 - `Rule.SetRegion` / `Rule.Region`：物理坐标和相对区域转换。
 - `SettingsStore.Load` / `Save`：配置读取、原子保存。
 
-需要更高频率跟随时，在 `ShadeEngine` 调整轮询周期；应同时检查 CPU 占用、拖动流畅度和窗口层级抖动，不要只缩短定时器。
+`WindowEvents` 使用进程外 WinEvent 监听并忽略自身进程；回调只标记变化，不枚举进程或直接移动遮罩。`ShadeEngine` 合并事件后在界面线程读取最新边界；空闲后不保留高频帧定时器。每 250ms 校验缓存目标、每 1.5 秒扫描一次作为兜底；暂停或无规则时跳过周期工作。事件注册失败时回退 70ms 跟随检查。事件回调委托保留至解除监听，退出时取消排队更新。
 
 ## 配置保存与迁移
 
@@ -166,6 +166,15 @@ Get-Content .\build\app\self-test-result.txt
 
 当前 16 项检查：相对区域、负坐标显示器、缩放、参数限幅、进程/路径/窗口类匹配、序列化、图标解码，以及迁移不覆盖原配置、非法导入拒绝。
 
+### 原生窗口跟随检查
+
+```powershell
+$test = Start-Process .\build\app\WindowShade.exe -ArgumentList '--follow-self-test' -WindowStyle Hidden -PassThru -Wait
+$test.ExitCode
+Get-Content .\build\app\follow-self-test-result.txt
+```
+
+检查只创建并操作自身测试窗口，不读写个人规则。覆盖事件驱动移动、事件合并、移动不扫描窗口、连续移动、缩放、最大化、最小化和还原、遮挡层级、暂停、局部及内容区、隐藏重现、置顶、空闲和退出。输出的移动事件延迟是单次合成测试的观测值，不代表实际帧率或跨机器性能承诺。混合 DPI 多屏、受保护视频仍需人工实测。
 ### MSI 安装与卸载验证
 
 ```powershell
@@ -177,7 +186,7 @@ Get-Content .\build\app\self-test-result.txt
 1. 使用独立 QA UpgradeCode 构建 `WindowShade-QA.msi`。
 2. 使用独立 `build/qa-app` 构建目录，只将测试产品安装到项目的 `qa/msi-installed`，不锁定正在试用的正式构建。
 3. 检查当前用户登记、开始菜单 .lnk 文件实际存在且目标正确、设置中的可见应用登记，以及默认未启用开机启动。
-4. 运行安装后程序的基础检查。
+4. 运行安装后程序的基础、托盘和原生窗口跟随检查。
 5. 使用该 MSI 的精确 ProductCode 调用 Windows Installer 卸载。
 6. 检查程序和 QA 快捷方式清理情况。
 
@@ -187,7 +196,7 @@ Get-Content .\build\app\self-test-result.txt
 
 结果与日志保存在 `qa/msi-test-result.txt`、`qa/msi-install.log`、`qa/msi-uninstall.log`。如果系统阻止执行，脚本会如实记录 `BLOCKED/FAILED`，不要把这当作通过。
 
-本机最终验证：1.1.2 MSI 安装、开始菜单实际快捷方式及目标、可见应用登记、默认选项、程序 16 项检查、托盘 6 项检查及原生卸载均通过。WiX 的附加 ICE 静态验证被系统策略限制，未执行；没有关闭系统策略。腾讯视频全屏和混合 DPI 尚未实测。
+本机最终验证：1.1.3 MSI 安装、开始菜单实际快捷方式及目标、可见应用登记、默认选项、程序 16 项检查、托盘 6 项检查、原生跟随 20 项检查及原生卸载均通过。WiX 的附加 ICE 静态验证被系统策略限制，未执行；没有关闭系统策略。腾讯视频全屏和混合 DPI 尚未实测。
 
 ## 打包安装版
 
@@ -220,7 +229,7 @@ MSI 本身没有产品自定义 EXE/DLL 安装卸载操作，安装和卸载由 
 8. 计算并记录安装包 SHA-256：
 
 ```powershell
-Get-FileHash .\installer-output\WindowShade-1.1.2-x64.msi -Algorithm SHA256
+Get-FileHash .\installer-output\WindowShade-1.1.3-x64.msi -Algorithm SHA256
 ```
 
 9. 发布正式 MSI、更新说明和哈希。不要发布 `WindowShade-QA.msi`、`.wixpdb`、工具目录或用户数据。
@@ -266,6 +275,8 @@ Windows 资源管理器可能缓存旧图标。先检查新文件的图标与实
 | `src/Native.cs` | Win32/DWM 窗口接口 |
 | `src/NativeTray.cs` | 独立通知消息窗口、Shell 托盘图标、菜单及注册恢复 |
 | `src/TraySelfTest.cs` | 原生通知区域生命周期检查 |
+| `src/WindowEvents.cs` | WinEvent 事件监听与释放 |
+| `src/FollowSelfTest.cs` | 自有窗口的原生跟随集成检查 |
 | `src/Models.cs` | 规则、区域计算、持久化与迁移 |
 | `assets/` | 图标原图、ICO 和生成记录 |
 | `installer/WindowShade.wxs` | MSI 产品、文件、快捷方式、升级和可选功能 |
@@ -312,8 +323,11 @@ Windows 资源管理器可能缓存旧图标。先检查新文件的图标与实
 
 应提交：`src`、`assets`、`installer`、`scripts`、`docs`、项目文件、构建脚本及根目录文档。不要提交 `local-only` 中的旧版个人设置。正式 MSI 可以上传到代码仓库的 Release 附件；源码仓库保留可复现构建所需文件。
 
-本地 `installer-output` 保留当前 1.1.2 MSI、源码压缩包及 SHA-256 清单。重新修改源码后应重新构建并更新对应发布附件，不要复用旧压缩包。
+本地 `installer-output` 保留当前 1.1.3 MSI、源码压缩包及 SHA-256 清单。重新修改源码后应重新构建并更新对应发布附件，不要复用旧压缩包。
 
 尚未选定开源许可证。上传代码不等于授予他人开源使用许可；如果计划公开供他人复用，应由项目所有者确定许可证后添加 LICENSE。
 
 
+
+
+1.1.3 跟随实现与测试细节见 [窗口跟随优化记录](docs/follow-performance.md)。

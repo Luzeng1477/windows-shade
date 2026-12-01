@@ -2,7 +2,7 @@
   <PropertyGroup><OutputType>WinExe</OutputType><AssemblyName>WindowShade</AssemblyName><TargetFrameworkVersion>v4.8</TargetFrameworkVersion><OutputPath>dist\</OutputPath><PlatformTarget>x64</PlatformTarget><ApplicationManifest>app.manifest</ApplicationManifest></PropertyGroup>
   <ItemGroup><Reference Include="System"/><Reference Include="System.Core"/><Reference Include="System.Drawing"/><Reference Include="System.Windows.Forms"/><Reference Include="System.Runtime.Serialization"/><Reference Include="System.Xaml"/><Reference Include="WindowsBase"/><Reference Include="PresentationCore"/><Reference Include="PresentationFramework"/></ItemGroup>
   <PropertyGroup><ApplicationIcon>assets\window-shade.ico</ApplicationIcon></PropertyGroup>
-  <ItemGroup><Compile Include="src\NativeTray.cs"/><Compile Include="src\TraySelfTest.cs"/></ItemGroup>
+  <ItemGroup><Compile Include="src\NativeTray.cs"/><Compile Include="src\TraySelfTest.cs"/><Compile Include="src\WindowEvents.cs"/><Compile Include="src\FollowSelfTest.cs"/></ItemGroup>
   <ItemGroup><Compile Include="src\AssemblyInfo.cs"/><Compile Include="src\App.cs"/><Compile Include="src\Native.cs"/><Compile Include="src\Models.cs"/><Compile Include="src\ShadeEngine.cs"/><EmbeddedResource Include="src\MainWindow.xaml"><LogicalName>MainWindow.xaml</LogicalName></EmbeddedResource><EmbeddedResource Include="assets\window-shade.ico"><LogicalName>WindowShade.ico</LogicalName></EmbeddedResource><EmbeddedResource Include="assets\window-shade.png"><LogicalName>WindowShade.png</LogicalName></EmbeddedResource></ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets"/>
 </Project>
