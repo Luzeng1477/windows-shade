@@ -44,6 +44,8 @@
 
 SDK 来自 Microsoft 官方安装脚本，WiX 3.14.1 来自官方 Release 并校验固定 SHA-256。SDK 不加入系统 PATH；脚本优先使用本地 SDK。首次还原需要访问 NuGet，拉取 .NET Framework 引用程序集与测试包。
 
+`Directory.Build.targets` 为 net48 工程显式固定引用程序集包，使安装或未安装 .NET Framework 开发包的机器使用同一份依赖锁文件；不要为解决环境差异而关闭 CI 的锁定还原。
+
 Visual Studio 打开 `WindowShade.sln`，需支持指定 SDK、WPF、Windows Forms 与 .NET Framework 4.8。命令行和 IDE 使用同一份工程定义。
 
 ## 日常开发

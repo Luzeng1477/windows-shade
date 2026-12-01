@@ -23,6 +23,8 @@ jobs:
           global-json-file: global.json
       - name: Restore solution
         run: dotnet restore WindowShade.sln --locked-mode
+      - name: Verify explicit framework references
+        run: dotnet restore WindowShade.sln --locked-mode --force -p:AutomaticallyUseReferenceAssemblyPackages=false
       - name: Verify formatting
         shell: pwsh
         run: ./scripts/format.ps1 -Check
