@@ -1,8 +1,26 @@
-<Project ToolsVersion="4.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
-  <PropertyGroup><OutputType>WinExe</OutputType><AssemblyName>WindowShade</AssemblyName><TargetFrameworkVersion>v4.8</TargetFrameworkVersion><OutputPath>dist\</OutputPath><PlatformTarget>x64</PlatformTarget><ApplicationManifest>app.manifest</ApplicationManifest></PropertyGroup>
-  <ItemGroup><Reference Include="System"/><Reference Include="System.Core"/><Reference Include="System.Drawing"/><Reference Include="System.Windows.Forms"/><Reference Include="System.Runtime.Serialization"/><Reference Include="System.Xaml"/><Reference Include="WindowsBase"/><Reference Include="PresentationCore"/><Reference Include="PresentationFramework"/></ItemGroup>
-  <PropertyGroup><ApplicationIcon>assets\window-shade.ico</ApplicationIcon></PropertyGroup>
-  <ItemGroup><Compile Include="src\ShortcutOptions.cs"/><Compile Include="src\ShortcutSelfTest.cs"/><Compile Include="src\QuickControls.cs"/><Compile Include="src\ShortcutDialog.cs"/><Compile Include="src\QuickFeedback.cs"/><Compile Include="src\NativeTray.cs"/><Compile Include="src\TraySelfTest.cs"/><Compile Include="src\WindowEvents.cs"/><Compile Include="src\FollowSelfTest.cs"/></ItemGroup>
-  <ItemGroup><Compile Include="src\AssemblyInfo.cs"/><Compile Include="src\App.cs"/><Compile Include="src\Native.cs"/><Compile Include="src\Models.cs"/><Compile Include="src\ShadeEngine.cs"/><EmbeddedResource Include="src\MainWindow.xaml"><LogicalName>MainWindow.xaml</LogicalName></EmbeddedResource><EmbeddedResource Include="assets\window-shade.ico"><LogicalName>WindowShade.ico</LogicalName></EmbeddedResource><EmbeddedResource Include="assets\window-shade.png"><LogicalName>WindowShade.png</LogicalName></EmbeddedResource></ItemGroup>
-  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets"/>
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <AssemblyName>WindowShade</AssemblyName>
+    <AssemblyTitle>窗影 · Window Shade</AssemblyTitle>
+    <Description>为指定窗口提供独立调暗遮罩</Description>
+    <PlatformTarget>x64</PlatformTarget>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <EnableDefaultPageItems>false</EnableDefaultPageItems>
+    <EnableDefaultApplicationDefinition>false</EnableDefaultApplicationDefinition>
+    <ProduceReferenceAssembly>true</ProduceReferenceAssembly>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>assets/window-shade.ico</ApplicationIcon>
+    <AppConfig>WindowShade.exe.config</AppConfig>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="src/WindowShade.Desktop/**/*.cs" />
+    <ProjectReference Include="src/WindowShade.Core/WindowShade.Core.csproj" />
+    <EmbeddedResource Include="src/WindowShade.Desktop/Views/MainWindow.xaml" LogicalName="MainWindow.xaml" />
+    <EmbeddedResource Include="assets/window-shade.ico" LogicalName="WindowShade.ico" />
+    <EmbeddedResource Include="assets/window-shade.png" LogicalName="WindowShade.png" />
+  </ItemGroup>
 </Project>
