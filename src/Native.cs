@@ -31,6 +31,12 @@ namespace WindowShade {
   [DllImport("user32.dll")] internal static extern bool SetForegroundWindow(IntPtr h);
   [DllImport("user32.dll")] internal static extern bool RegisterHotKey(IntPtr h,int id,uint modifiers,uint key);
   [DllImport("user32.dll")] internal static extern bool UnregisterHotKey(IntPtr h,int id);
+  [DllImport("user32.dll")] internal static extern short GetAsyncKeyState(int key);
+  [DllImport("user32.dll")] internal static extern bool GetCursorPos(out POINT point);
+  [DllImport("user32.dll")] internal static extern IntPtr WindowFromPoint(POINT point);
+  [DllImport("user32.dll")] internal static extern IntPtr GetAncestor(IntPtr window,uint flags);
+  [DllImport("wtsapi32.dll",SetLastError=true)] internal static extern bool WTSRegisterSessionNotification(IntPtr window,uint flags);
+  [DllImport("wtsapi32.dll")] internal static extern bool WTSUnRegisterSessionNotification(IntPtr window);
   [DllImport("dwmapi.dll")] internal static extern int DwmGetWindowAttribute(IntPtr h,int attribute,out RECT value,int size);
   [DllImport("dwmapi.dll")] internal static extern int DwmGetWindowAttribute(IntPtr h,int attribute,out int value,int size);
   internal const int ExStyle=-20; internal const long Topmost=8,ToolWindow=0x80;

@@ -40,28 +40,34 @@ try {
     }
     if (-not $productRegistration -or $productRegistration.DisplayName -ne '窗影自动测试' -or $productRegistration.SystemComponent -eq 1) { throw 'Visible Installed Apps registration is missing.' }
     if ((Get-ItemProperty -LiteralPath 'HKCU:/Software/Microsoft/Windows/CurrentVersion/Run' -Name 'WindowShade-AutomatedQA' -ErrorAction SilentlyContinue)) { throw 'Autostart must be off by default.' }
-    $launchStatus = 'NOT TESTED'
-    try {
-        $test = Start-Process -FilePath $appPath -ArgumentList '--self-test' -WindowStyle Hidden -PassThru -Wait
-        if ($test.ExitCode -ne 0) { throw 'Installed app self-test failed.' }
-        Copy-Item -LiteralPath (Join-Path $installDirectory 'self-test-result.txt') -Destination 'qa/installed-app-tests.txt' -Force
-        $launchStatus = 'PASS: 16 installed-app checks'
-    } catch {
-        $launchStatus = 'BLOCKED/FAILED: installed app could not be tested: ' + $_.Exception.Message
-        Write-Warning $launchStatus
-    }
-    $trayTest = Start-Process -FilePath $appPath -ArgumentList '--tray-self-test' -WindowStyle Hidden -PassThru -Wait
-    if ($trayTest.ExitCode -ne 0) { throw 'Installed native tray lifecycle check failed.' }
-    Copy-Item -LiteralPath (Join-Path $installDirectory 'tray-self-test-result.txt') -Destination 'qa/installed-tray-tests.txt' -Force
-    $followStatus = 'NOT TESTED'
-    try {
-        $followTest = Start-Process -FilePath $appPath -ArgumentList '--follow-self-test' -WindowStyle Hidden -PassThru -Wait
-        Copy-Item -LiteralPath (Join-Path $installDirectory 'follow-self-test-result.txt') -Destination 'qa/installed-follow-tests.txt' -Force
-        if ($followTest.ExitCode -ne 0) { throw 'Installed event-driven follow checks failed.' }
-        $followStatus = 'PASS: installed native event-driven follow checks'
-    } catch {
-        $followStatus = 'BLOCKED/FAILED: ' + $_.Exception.Message
-        Write-Warning $followStatus
+    $testStatuses = @()
+    $executionBlocked = $false
+    $checks = @(
+        @{ Flag = '--self-test'; Source = 'self-test-result.txt'; Destination = 'installed-app-tests.txt'; Name = 'basic' },
+        @{ Flag = '--tray-self-test'; Source = 'tray-self-test-result.txt'; Destination = 'installed-tray-tests.txt'; Name = 'tray' },
+        @{ Flag = '--follow-self-test'; Source = 'follow-self-test-result.txt'; Destination = 'installed-follow-tests.txt'; Name = 'follow' },
+        @{ Flag = '--shortcut-self-test'; Source = 'shortcut-self-test-result.txt'; Destination = 'installed-shortcut-tests.txt'; Name = 'shortcuts' }
+    )
+    foreach ($check in $checks) {
+        $destination = Join-Path 'qa' $check.Destination
+        if ($executionBlocked) {
+            $status = 'BLOCKED: installed ' + $check.Name + ' checks were not run because application control blocked this executable.'
+            $testStatuses += $status
+            Set-Content -LiteralPath $destination -Value $status
+            continue
+        }
+        try {
+            $test = Start-Process -FilePath $appPath -ArgumentList $check.Flag -WindowStyle Hidden -PassThru -Wait
+            Copy-Item -LiteralPath (Join-Path $installDirectory $check.Source) -Destination $destination -Force
+            if ($test.ExitCode -ne 0) { throw ('Exit code ' + $test.ExitCode) }
+            $testStatuses += 'PASS: installed ' + $check.Name + ' checks'
+        } catch {
+            if ($_.Exception.Message -match '应用程序控制策略|application control|blocked by group policy') { $executionBlocked = $true }
+            $status = 'BLOCKED/FAILED: installed ' + $check.Name + ': ' + $_.Exception.Message
+            $testStatuses += $status
+            Set-Content -LiteralPath $destination -Value $status
+            Write-Warning $status
+        }
     }
     $uninstallLog = Join-Path $root 'qa/msi-uninstall.log'
     $remove = Start-Process -FilePath $installer -ArgumentList ('/x ' + $productCode + ' /qn /norestart /L*v "' + $uninstallLog + '"') -WindowStyle Hidden -PassThru -Wait
@@ -70,7 +76,7 @@ try {
     if (Get-ItemProperty -LiteralPath 'HKCU:/Software/WindowShade-AutomatedQA' -Name 'InstallPath' -ErrorAction SilentlyContinue) { throw 'QA install marker remained after uninstall.' }
     $menuPath = Join-Path ([Environment]::GetFolderPath('Programs')) '窗影自动测试/窗影.lnk'
     if (Test-Path -LiteralPath $menuPath) { throw 'QA Start Menu shortcut remained after uninstall.' }
-    @('PASS: MSI current-user install, registration, default autostart disabled, native Windows Installer uninstallation and shortcut cleanup.', $launchStatus, 'PASS: 6 installed native tray lifecycle checks', $followStatus) | Set-Content -LiteralPath 'qa/msi-test-result.txt'
+    (@('PASS: MSI current-user install, registration, default autostart disabled, native Windows Installer uninstallation and shortcut cleanup.') + $testStatuses) | Set-Content -LiteralPath 'qa/msi-test-result.txt'
     Get-Content -LiteralPath 'qa/msi-test-result.txt'
-    if ($launchStatus -notlike 'PASS:*' -or $followStatus -notlike 'PASS:*') { throw 'Installed app checks did not all pass. See qa results.' }
+    if (@($testStatuses | Where-Object { $_ -notlike 'PASS:*' }).Count -gt 0) { throw 'Installed app checks did not all pass. See qa results.' }
 } finally { Pop-Location }

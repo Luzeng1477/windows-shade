@@ -44,6 +44,11 @@ namespace WindowShade {
   internal Rectangle OverlayBounds(IntPtr target){ShadeForm shade;return shades.TryGetValue(target,out shade)&&shade.Visible?shade.Bounds:Rectangle.Empty;}
   internal IntPtr OverlayHandle(IntPtr target){ShadeForm shade;return shades.TryGetValue(target,out shade)?shade.Handle:IntPtr.Zero;}
   internal bool Paused;internal string EditingRule;internal int ActiveCount;internal string LastError;
+  private IntPtr peekTarget;
+  internal bool IsPeeking {get{return peekTarget!=IntPtr.Zero;}}
+  internal Rule RuleFor(IntPtr target){Rule rule;return bindings.TryGetValue(target,out rule)?rule:null;}
+  internal IntPtr PointerTarget(){Native.POINT point;if(!Native.GetCursorPos(out point))return IntPtr.Zero;var h=Native.GetAncestor(Native.WindowFromPoint(point),2);foreach(var shade in shades.Values)if(shade.IsHandleCreated&&shade.Handle==h)return shade.Target;return h;}
+  internal void SetPeek(IntPtr target){peekTarget=target;Tick();}
   internal ShadeEngine(ObservableCollection<Rule> rules):this(rules,delegate{return Native.Windows(false);},false){}
   // The alternate source is for isolated integration checks using only test windows.
   internal ShadeEngine(ObservableCollection<Rule> rules,Func<List<WindowInfo>> discover,bool includeOwnEvents){
@@ -92,18 +97,18 @@ namespace WindowShade {
    // Snapshot before touching native windows; queued callbacks may be reentrant.
    var targets=updateAll?bindings.Keys.ToArray():dirty.ToArray();updateAll=false;dirty.Clear();
    foreach(var target in targets){Rule rule;if(!bindings.TryGetValue(target,out rule))continue;ShadeForm shade;
-    bool enabled=!Paused&&rule.Enabled&&rule.Darkness>0&&EditingRule!=rule.Id&&Native.Usable(target);
+    bool enabled=!Paused&&rule.Enabled&&rule.Darkness>0&&EditingRule!=rule.Id&&target!=peekTarget&&Native.Usable(target);
     if(!shades.TryGetValue(target,out shade)){if(!enabled)continue;shade=new ShadeForm(target,rule.Id);shades.Add(target,shade);}
     if(enabled)shade.Follow(rule);else shade.Hide();
    }
    ActiveCount=0;
    foreach(var rule in rules){int count=bindings.Count(pair=>pair.Value==rule&&shades.ContainsKey(pair.Key)&&shades[pair.Key].Visible);ActiveCount+=count;
-    rule.Info=Paused?"已全部暂停":!rule.Enabled?"规则已停用":rule.Darkness==0?"暗度 0% · 无遮罩":count>0?"暗度 "+rule.Darkness+"% · 跟随 "+count+" 个窗口":"等待窗口 / 窗口已最小化";
+    rule.Info=Paused?"已全部暂停":!rule.Enabled?"规则已停用":RuleFor(peekTarget)==rule?"临时看清 · 松键恢复":rule.Darkness==0?"暗度 0% · 无遮罩":count>0?"暗度 "+rule.Darkness+"% · 跟随 "+count+" 个窗口":"等待窗口 / 窗口已最小化";
    }
    LastError=null;
   }catch(Exception ex){Fail(ex);}finally{lastFrame.Restart();updating=false;if(dirty.Count>0||updateAll)QueueFrame();}}
   private void Fail(Exception ex){LastError="窗口跟随异常："+ex.GetType().Name;HideAll();}
-  internal void HideAll(){frameTimer.Stop();if(pendingFrame!=null){pendingFrame.Abort();pendingFrame=null;}dirty.Clear();updateAll=false;foreach(var shade in shades.Values)shade.Hide();ActiveCount=0;}
+  internal void HideAll(){peekTarget=IntPtr.Zero;frameTimer.Stop();if(pendingFrame!=null){pendingFrame.Abort();pendingFrame=null;}dirty.Clear();updateAll=false;foreach(var shade in shades.Values)shade.Hide();ActiveCount=0;}
   public void Dispose(){if(disposed)return;disposed=true;events.Dispose();timer.Stop();HideAll();discoveryTimer.Stop();foreach(var shade in shades.Values)shade.Dispose();shades.Clear();bindings.Clear();dirty.Clear();}
  }
  internal sealed class RegionEditor : Forms.Form {

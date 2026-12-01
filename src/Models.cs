@@ -25,7 +25,7 @@ namespace WindowShade {
   public Rectangle Region(Rectangle bounds){Normalize();int x=bounds.Left+(int)Math.Round(X*bounds.Width),y=bounds.Top+(int)Math.Round(Y*bounds.Height);int width=Math.Max(1,(int)Math.Round(Width*bounds.Width)),height=Math.Max(1,(int)Math.Round(Height*bounds.Height));return Rectangle.Intersect(bounds,new Rectangle(x,y,width,height));}
   public void SetRegion(Rectangle selected,Rectangle bounds){if(bounds.Width<1||bounds.Height<1)return;var r=Rectangle.Intersect(selected,bounds);if(r.Width<10||r.Height<10)return;X=(double)(r.X-bounds.X)/bounds.Width;Y=(double)(r.Y-bounds.Y)/bounds.Height;Width=(double)r.Width/bounds.Width;Height=(double)r.Height/bounds.Height;Normalize();}
  }
- [DataContract] internal class Settings { [DataMember] public int Version=1;[DataMember] public List<Rule> Rules=new List<Rule>(); }
+ [DataContract] internal class Settings { [DataMember] public int Version=1;[DataMember] public List<Rule> Rules=new List<Rule>();[DataMember(EmitDefaultValue=false)] public ShortcutOptions Shortcuts; }
  internal class SettingsStore {
   internal readonly string DirectoryPath,FilePath;internal string Warning;
   internal SettingsStore(string root){DirectoryPath=Path.Combine(root,"data");FilePath=Path.Combine(DirectoryPath,"settings.json");}
@@ -41,6 +41,7 @@ namespace WindowShade {
   }
   internal static Settings ReadImport(string file){using(var stream=File.OpenRead(file)){var result=(Settings)new DataContractJsonSerializer(typeof(Settings)).ReadObject(stream);if(result==null||result.Version!=1||result.Rules==null)throw new SerializationException("设置文件格式不正确");result.Rules.RemoveAll(r=>r==null||String.IsNullOrWhiteSpace(r.ProcessName));foreach(var rule in result.Rules){rule.Normalize();if(String.IsNullOrEmpty(rule.Id))rule.Id=Guid.NewGuid().ToString("N");if(String.IsNullOrEmpty(rule.DisplayName))rule.DisplayName=rule.ProcessName;}return result;}}
   internal Settings Load(){try{if(!File.Exists(FilePath))return new Settings();using(var stream=File.OpenRead(FilePath)){var settings=(Settings)new DataContractJsonSerializer(typeof(Settings)).ReadObject(stream);if(settings==null||settings.Version!=1||settings.Rules==null)throw new SerializationException();settings.Rules.RemoveAll(delegate(Rule r){return r==null||String.IsNullOrWhiteSpace(r.ProcessName);});foreach(var r in settings.Rules){r.Normalize();if(String.IsNullOrEmpty(r.Id))r.Id=Guid.NewGuid().ToString("N");if(String.IsNullOrEmpty(r.DisplayName))r.DisplayName=r.ProcessName;}return settings;}}catch{Warning="设置文件无法读取，已使用空配置。原文件未删除。";return new Settings();}}
-  internal void Save(IEnumerable<Rule> rules){Directory.CreateDirectory(DirectoryPath);string temp=FilePath+".tmp";using(var stream=File.Create(temp)){new DataContractJsonSerializer(typeof(Settings)).WriteObject(stream,new Settings{Rules=new List<Rule>(rules)});}if(File.Exists(FilePath))File.Replace(temp,FilePath,FilePath+".bak");else File.Move(temp,FilePath);}
+  internal void Save(IEnumerable<Rule> rules){Save(rules,null);}
+  internal void Save(IEnumerable<Rule> rules,ShortcutOptions shortcuts){Directory.CreateDirectory(DirectoryPath);string temp=FilePath+".tmp";using(var stream=File.Create(temp)){new DataContractJsonSerializer(typeof(Settings)).WriteObject(stream,new Settings{Rules=new List<Rule>(rules),Shortcuts=shortcuts});}if(File.Exists(FilePath))File.Replace(temp,FilePath,FilePath+".bak");else File.Move(temp,FilePath);}
  }
 }
