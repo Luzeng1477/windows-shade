@@ -34,7 +34,6 @@
       <Directory Id="LocalAppDataFolder"><Directory Id="UserPrograms" Name="Programs"><Directory Id="INSTALLDIR" Name="WindowShade">
         <Component Id="MainApp" Guid="$(var.MainComponentId)" Win64="yes">
           <File Id="MainExe" Source="$(var.AppBuildRoot)\WindowShade.exe"/>
-          <File Id="CoreAssembly" Source="$(var.AppBuildRoot)\WindowShade.Core.dll"/>
           <File Id="AppConfig" Source="$(var.AppBuildRoot)\WindowShade.exe.config"/>
           <File Id="Readme" Source="$(var.ProjectRoot)\installer\安装版使用说明.txt" Name="使用说明.txt"/>
           <RegistryValue Root="HKCU" Key="$(var.RegistryRoot)" Name="InstallPath" Value="[INSTALLDIR]" Type="string" KeyPath="yes"/>
