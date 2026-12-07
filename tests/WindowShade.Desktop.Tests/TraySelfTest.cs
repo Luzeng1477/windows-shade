@@ -69,6 +69,7 @@ namespace WindowShade
                         step++;
                         if (step == 1)
                         {
+                            TrayRuleMenuSelfTest.Run(tray, new System.Windows.Interop.WindowInteropHelper(panel).Handle, check);
                             check(tray.IsRegistered && tray.ShellContainsIcon(), "Windows Shell confirms notification icon exists");
                             panel.Hide();
                             panel.ShowInTaskbar = false;

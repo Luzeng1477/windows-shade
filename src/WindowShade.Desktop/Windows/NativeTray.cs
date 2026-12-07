@@ -48,7 +48,11 @@ namespace WindowShade
         private readonly HwndSource _receiver;
         private readonly Icon _icon;
         private readonly DispatcherTimer _retry;
-        private readonly ContextMenu _menu;
+        private ContextMenu _menu;
+        internal Func<ContextMenu> MenuFactory
+        {
+            get; set;
+        }
         private readonly Action _open;
         private readonly Guid _identity;
         private readonly uint _taskbarCreated;
@@ -244,13 +248,28 @@ namespace WindowShade
                 {
                     _receiver.Dispatcher.BeginInvoke(new Action(delegate
                     {
-                        _menu.Placement = PlacementMode.MousePoint;
-                        _menu.IsOpen = true;
+                        if (!_disposed)
+                        {
+                            PrepareMenu();
+                            Native.SetForegroundWindow(_receiver.Handle);
+                            _menu.Placement = PlacementMode.MousePoint;
+                            _menu.IsOpen = true;
+                        }
                     }));
                 }
                 handled = true;
             }
             return IntPtr.Zero;
+        }
+
+        internal ContextMenu PrepareMenu()
+        {
+            if (MenuFactory != null)
+            {
+                _menu.IsOpen = false;
+                _menu = MenuFactory();
+            }
+            return _menu;
         }
 
         public void Dispose()
@@ -262,6 +281,7 @@ namespace WindowShade
             _disposed = true;
             _retry.Stop();
             _menu.IsOpen = false;
+            MenuFactory = null;
             var data = Data();
             Notify(TrayOptions.Delete, ref data);
             _registered = false;

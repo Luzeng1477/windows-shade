@@ -108,6 +108,11 @@ namespace WindowShade
                 {
                     _tray = new NativeTray(trayIcon, ShowMain, TogglePause, Exit);
                 }
+                _tray.MenuFactory = new TrayRuleMenu(_rules, () => _engine.Paused, ShowMain, TogglePause, Exit, rule =>
+                {
+                    RuleList.SelectedItem = rule;
+                    ShowMain();
+                }, ApplyTrayChange).Build;
                 _controls.AddButton.Click += delegate
                 {
                     AddRule(false);
@@ -569,6 +574,19 @@ namespace WindowShade
             else
             {
                 _engine.Rescan();
+            }
+            UpdateStatus();
+        }
+
+        private void ApplyTrayChange()
+        {
+            _quick?.EndPeek();
+            _engine.Tick();
+            UpdateDetails();
+            _saveTimer.Stop();
+            if (!Save())
+            {
+                _tray.ShowBalloonTip(AppTimings.TrayTipMilliseconds, "设置未保存", "本次修改仅在当前运行中生效，请打开窗影面板查看原因。");
             }
             UpdateStatus();
         }

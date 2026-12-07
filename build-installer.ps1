@@ -9,6 +9,7 @@ try {
     $wixDirectory = Join-Path $PSScriptRoot $BuildConfig.WixDirectory
     if (-not (Test-Path -LiteralPath (Join-Path $wixDirectory 'candle.exe'))) { throw 'WiX 3.14.1 is required. Run scripts/bootstrap-wix.ps1 first.' }
     $appRoot = (Resolve-Path -LiteralPath $appOutput).Path
+    Wait-PayloadFiles @((Join-Path $appRoot 'WindowShade.exe'), (Join-Path $appRoot 'WindowShade.Core.dll'))
     $version = (([Diagnostics.FileVersionInfo]::GetVersionInfo((Join-Path $appRoot 'WindowShade.exe')).FileVersion -split '\.')[0..2]) -join '.'
     $msiBuild = if ($QaBuild) { $BuildConfig.QaMsiBuildOutput } else { $BuildConfig.MsiBuildOutput }
     New-Item -ItemType Directory -Path $msiBuild,$BuildConfig.InstallerOutput -Force | Out-Null

@@ -7,6 +7,9 @@
     QaApplicationOutput = 'build/qa-app'
     DesktopTestOutput = 'build/desktop-tests'
     ResultsDirectory = 'qa'
+    PayloadReadyTimeoutSeconds = 10
+    PayloadReadyQuietMilliseconds = 500
+    PayloadReadyPollMilliseconds = 100
     InstallerOutput = 'installer-output'
     WixDirectory = 'tools/wix'
     WixVersion = '3.14.1'

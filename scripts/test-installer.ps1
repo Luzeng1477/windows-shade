@@ -54,6 +54,7 @@ try {
         if ((Get-ItemProperty -LiteralPath 'HKCU:/Software/Microsoft/Windows/CurrentVersion/Run' -Name 'WindowShade-AutomatedQA' -ErrorAction SilentlyContinue)) { throw 'Autostart must be off by default.' }
         Copy-Item -LiteralPath $appPath -Destination (Join-Path (Split-Path $runner -Parent) 'WindowShade.exe') -Force
         Copy-Item -LiteralPath (Join-Path $installDirectory 'WindowShade.Core.dll') -Destination (Join-Path (Split-Path $runner -Parent) 'WindowShade.Core.dll') -Force
+        Wait-PayloadFiles @((Join-Path (Split-Path $runner -Parent) 'WindowShade.exe'), (Join-Path (Split-Path $runner -Parent) 'WindowShade.Core.dll'))
         $testStatuses = @()
         $executionBlocked = $false
         $checks = $BuildConfig.DesktopChecks

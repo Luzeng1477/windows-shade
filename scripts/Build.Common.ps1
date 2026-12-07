@@ -27,3 +27,34 @@ function Assert-WorkspacePath([string] $Path) {
     }
     return $resolved
 }
+
+function Wait-PayloadFiles([string[]] $Paths) {
+    # A newly copied EXE can be briefly locked by another process. Never retry other failures.
+    $pathsToCheck = @($Paths | ForEach-Object { Assert-WorkspacePath $_ })
+    $elapsed = [Diagnostics.Stopwatch]::StartNew()
+    $quietSince = $null
+    $sharingViolation = 32
+    $lockViolation = 33
+    while ($elapsed.Elapsed.TotalSeconds -lt $script:BuildConfig.PayloadReadyTimeoutSeconds) {
+        $ready = $true
+        foreach ($pathToCheck in $pathsToCheck) {
+            try {
+                $stream = [IO.File]::Open($pathToCheck, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::None)
+                $stream.Dispose()
+            } catch [IO.IOException] {
+                $nativeCode = $_.Exception.GetBaseException().HResult -band 0xffff
+                if ($nativeCode -notin @($sharingViolation, $lockViolation)) { throw }
+                $ready = $false
+                break
+            }
+        }
+        if ($ready) {
+            if ($null -eq $quietSince) { $quietSince = $elapsed.ElapsedMilliseconds }
+            if (($elapsed.ElapsedMilliseconds - $quietSince) -ge $script:BuildConfig.PayloadReadyQuietMilliseconds) { return }
+        } else {
+            $quietSince = $null
+        }
+        Start-Sleep -Milliseconds $script:BuildConfig.PayloadReadyPollMilliseconds
+    }
+    throw [TimeoutException]::new('Build payload remains in use; no tests were skipped or treated as passed.')
+}
