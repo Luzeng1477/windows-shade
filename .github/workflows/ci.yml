@@ -1,0 +1,45 @@
+name: Build and core tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      DOTNET_NOLOGO: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+        with:
+          global-json-file: global.json
+      - name: Restore solution
+        run: dotnet restore WindowShade.sln --locked-mode
+      - name: Verify explicit framework references
+        run: dotnet restore WindowShade.sln --locked-mode --force -p:AutomaticallyUseReferenceAssemblyPackages=false
+      - name: Verify formatting
+        shell: pwsh
+        run: ./scripts/format.ps1 -Check
+      - name: Run core tests
+        shell: pwsh
+        run: ./scripts/test.ps1
+      - name: Build desktop app
+        shell: pwsh
+        run: ./build.ps1
+      - name: Build isolated desktop checks
+        run: dotnet build tests/WindowShade.Desktop.Tests/WindowShade.Desktop.Tests.csproj -c Release --no-restore
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: core-test-results
+          path: qa/core/*.trx
+          if-no-files-found: warn

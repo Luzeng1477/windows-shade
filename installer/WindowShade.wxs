@@ -34,23 +34,25 @@
       <Directory Id="LocalAppDataFolder"><Directory Id="UserPrograms" Name="Programs"><Directory Id="INSTALLDIR" Name="WindowShade">
         <Component Id="MainApp" Guid="$(var.MainComponentId)" Win64="yes">
           <File Id="MainExe" Source="$(var.AppBuildRoot)\WindowShade.exe"/>
+          <File Id="CoreAssembly" Source="$(var.AppBuildRoot)\WindowShade.Core.dll"/>
           <File Id="AppConfig" Source="$(var.AppBuildRoot)\WindowShade.exe.config"/>
           <File Id="Readme" Source="$(var.ProjectRoot)\installer\安装版使用说明.txt" Name="使用说明.txt"/>
           <RegistryValue Root="HKCU" Key="$(var.RegistryRoot)" Name="InstallPath" Value="[INSTALLDIR]" Type="string" KeyPath="yes"/>
           <RemoveFolder Id="RemoveInstallDirectory" Directory="INSTALLDIR" On="uninstall"/>
+          <RemoveFolder Id="RemoveEmptyUserPrograms" Directory="UserPrograms" On="uninstall"/>
         </Component>
       </Directory></Directory></Directory>
       <Directory Id="ProgramMenuFolder"><Directory Id="AppMenu" Name="$(var.MenuFolder)">
         <Component Id="MenuShortcuts" Guid="*" Win64="yes">
-          <Shortcut Id="StartApp" Directory="AppMenu" Name="窗影.lnk" Target="[#MainExe]" WorkingDirectory="INSTALLDIR" Icon="AppIcon.ico" IconIndex="0" Description="窗影 · 指定窗口局部调暗"/>
-          <Shortcut Id="StartReadme" Directory="AppMenu" Name="使用说明.lnk" Target="[#Readme]" WorkingDirectory="INSTALLDIR"/>
+          <Shortcut Id="StartApp" Directory="AppMenu" Name="窗影.lnk" Target="[INSTALLDIR]WindowShade.exe" WorkingDirectory="INSTALLDIR" Icon="AppIcon.ico" IconIndex="0" Description="窗影 · 指定窗口局部调暗"/>
+          <Shortcut Id="StartReadme" Directory="AppMenu" Name="使用说明.lnk" Target="[INSTALLDIR]使用说明.txt" WorkingDirectory="INSTALLDIR"/>
           <RemoveFolder Id="RemoveAppMenu" On="uninstall"/>
           <RegistryValue Root="HKCU" Key="$(var.RegistryRoot)" Name="StartMenu" Value="1" Type="string" KeyPath="yes"/>
         </Component>
       </Directory></Directory>
       <Directory Id="DesktopFolder">
         <Component Id="DesktopShortcut" Guid="*" Win64="yes">
-          <Shortcut Id="DesktopApp" Directory="DesktopFolder" Name="$(var.DisplayName).lnk" Target="[#MainExe]" WorkingDirectory="INSTALLDIR" Icon="AppIcon.ico" IconIndex="0"/>
+          <Shortcut Id="DesktopApp" Directory="DesktopFolder" Name="$(var.DisplayName).lnk" Target="[INSTALLDIR]WindowShade.exe" WorkingDirectory="INSTALLDIR" Icon="AppIcon.ico" IconIndex="0"/>
           <RegistryValue Root="HKCU" Key="$(var.RegistryRoot)" Name="DesktopShortcut" Value="1" Type="string" KeyPath="yes"/>
         </Component>
       </Directory>

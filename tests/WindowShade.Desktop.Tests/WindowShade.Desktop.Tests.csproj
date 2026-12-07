@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationManifest>../../app.manifest</ApplicationManifest>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../WindowShade.csproj" />
+    <ProjectReference Include="../../src/WindowShade.Core/WindowShade.Core.csproj" />
+    <EmbeddedResource Include="../../assets/window-shade.ico" LogicalName="WindowShade.ico" />
+    <EmbeddedResource Include="../../assets/window-shade.png" LogicalName="WindowShade.png" />
+  </ItemGroup>
+</Project>
