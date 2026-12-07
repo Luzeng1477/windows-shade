@@ -13,6 +13,7 @@ namespace WindowShade
         [DataMember] public string WindowClass = "";
         [DataMember] public string DisplayName = "";
         [DataMember] public int Darkness = AppDefaults.Darkness;
+        [DataMember(EmitDefaultValue = false)] public AutoDimmingOptions AutoDimming;
         [DataMember] public bool Enabled = true;
         [DataMember] public bool AllWindows = false;
         [DataMember] public bool ClientOnly = false;
@@ -35,6 +36,7 @@ namespace WindowShade
 
         public void Normalize()
         {
+            AutoDimming?.Normalize();
             Darkness = Math.Max(AppDefaults.MinimumDarkness, Math.Min(AppDefaults.MaximumDarkness, Darkness));
             Width = Clamp(Width, AppDefaults.MinimumRegionFraction, 1);
             Height = Clamp(Height, AppDefaults.MinimumRegionFraction, 1);
@@ -49,6 +51,34 @@ namespace WindowShade
                 return min;
             }
             return Math.Max(min, Math.Min(max, value));
+        }
+
+        public int EffectiveDarkness(bool foreground)
+        {
+            return AutoDimmingOptions.Clamp(AutoDimming?.Enabled == true
+                ? (foreground ? AutoDimming.ForegroundDarkness : AutoDimming.BackgroundDarkness)
+                : Darkness);
+        }
+
+        public int AdjustDarkness(bool foreground, int amount)
+        {
+            int value = AutoDimmingOptions.Clamp(EffectiveDarkness(foreground) + amount);
+            if (AutoDimming?.Enabled == true)
+            {
+                if (foreground)
+                {
+                    AutoDimming.ForegroundDarkness = value;
+                }
+                else
+                {
+                    AutoDimming.BackgroundDarkness = value;
+                }
+            }
+            else
+            {
+                Darkness = value;
+            }
+            return value;
         }
 
         public Rectangle Region(Rectangle bounds)

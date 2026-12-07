@@ -2,6 +2,24 @@
 
 本项目参考 [dotnet/runtime C# Coding Style](https://github.com/dotnet/runtime/blob/main/docs/coding-guidelines/coding-style.md) 和 [.NET Community Toolkit EditorConfig](https://github.com/CommunityToolkit/dotnet/blob/main/.editorconfig)。只采用适合本项目的规则，不复制对方许可证声明或项目专属头部。
 
+## 功能分支
+
+每项具体功能开始开发前，先创建独立代码分支，命名格式为：
+
+```text
+feature/#YYMMDD_功能英文简写
+```
+
+`YYMMDD` 使用开始开发当天的日期（北京时间），功能简写使用简短、可辨认的小写英文；多个单词用下划线连接。不同功能分别创建分支，后续继续同一功能时沿用原分支。
+
+例如，2026 年 12 月 7 日开始开发前后台自动暗度，可使用：
+
+```powershell
+git switch -c 'feature/#261207_auto_dim'
+```
+
+托盘快捷控制可命名为 `feature/#261207_tray_ctrl`，场景预设可命名为 `feature/#261207_presets`；实际日期以各功能开始开发当天为准。
+
 ## 格式与命名
 
 - C# 使用 UTF-8、四空格、Allman 大括号；语句与字段声明分行，避免压缩成一行。

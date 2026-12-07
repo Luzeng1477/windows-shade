@@ -26,6 +26,7 @@ namespace WindowShade
     }
     internal static class NativeWindowOptions
     {
+        internal const uint OwnerWindow = 4;
         internal const int ExtendedStyleIndex = -20;
         internal const long TopmostStyle = 0x00000008;
         internal const uint NoZOrder = 0x0004;

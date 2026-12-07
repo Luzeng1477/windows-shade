@@ -35,6 +35,10 @@ namespace WindowShade
             };
             try
             {
+                var window = EmbeddedAssets.LoadMainWindow();
+                var controls = new MainWindowControls(window);
+                check(controls.AutoDimmingCheck.IsChecked != true && controls.AutoDimmingPanel.Visibility == Visibility.Collapsed, "automatic dimming controls load disabled by default");
+                window.Close();
                 var rule = new Rule();
                 var bounds = new Rectangle(-1920, 100, 1000, 800);
                 check(rule.Region(bounds) == bounds, "full overlay handles negative monitor coordinates");

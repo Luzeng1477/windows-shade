@@ -24,6 +24,7 @@ namespace WindowShade
         private readonly DispatcherTimer _discoveryTimer;
         private readonly WindowEvents _events;
         private readonly Func<List<WindowInfo>> _discover;
+        private readonly Func<IntPtr> _foreground;
         private List<WindowInfo> _candidates = new List<WindowInfo>();
         private bool _disposed;
         private bool _updating;
@@ -112,10 +113,11 @@ namespace WindowShade
         {
         }
         // The alternate source is for isolated integration checks using only test windows.
-        internal ShadeEngine(ObservableCollection<RuleViewModel> rules, Func<List<WindowInfo>> discover, bool includeOwnEvents)
+        internal ShadeEngine(ObservableCollection<RuleViewModel> rules, Func<List<WindowInfo>> discover, bool includeOwnEvents, Func<IntPtr> foreground = null)
         {
             _rules = rules;
             _discover = discover;
+            _foreground = foreground ?? Native.GetForegroundWindow;
             _frameTimer = new DispatcherTimer(DispatcherPriority.Render)
             {
                 Interval = AppTimings.Milliseconds(AppTimings.FrameMilliseconds)
@@ -256,6 +258,34 @@ namespace WindowShade
             return found == null ? IntPtr.Zero : found.Handle;
         }
 
+        internal bool IsForegroundRule(RuleViewModel rule)
+        {
+            return ForegroundRule() == rule;
+        }
+
+        private RuleViewModel ForegroundRule()
+        {
+            var foreground = _foreground();
+            var visited = new HashSet<IntPtr>();
+            while (foreground != IntPtr.Zero && visited.Add(foreground))
+            {
+                var rule = RuleFor(foreground);
+                if (rule != null)
+                {
+                    return rule;
+                }
+                foreground = Native.GetWindow(foreground, NativeWindowOptions.OwnerWindow);
+            }
+            return null;
+        }
+
+        internal int OverlayDarkness(IntPtr target)
+        {
+            ShadeForm shade;
+            return _shades.TryGetValue(target, out shade) && shade.Visible
+                ? (int)Math.Round(shade.Opacity * WindowGeometry.PercentScale) : 0;
+        }
+
         internal void Tick()
         {
             if (_disposed)
@@ -320,6 +350,7 @@ namespace WindowShade
                 var targets = _updateAll ? _bindings.Keys.ToArray() : _dirty.ToArray();
                 _updateAll = false;
                 _dirty.Clear();
+                var foregroundRule = ForegroundRule();
                 foreach (var target in targets)
                 {
                     RuleViewModel rule;
@@ -328,7 +359,8 @@ namespace WindowShade
                         continue;
                     }
                     ShadeForm shade;
-                    bool enabled = !Paused && rule.Enabled && rule.Darkness > 0 && EditingRule != rule.Id && target != _peekTarget && Native.Usable(target);
+                    int darkness = rule.EffectiveDarkness(rule == foregroundRule);
+                    bool enabled = !Paused && rule.Enabled && darkness > 0 && EditingRule != rule.Id && target != _peekTarget && Native.Usable(target);
                     _targetIssues.Remove(target);
                     TargetPermission permission = _permissions[target];
                     if (enabled && permission == TargetPermission.Higher)
@@ -347,7 +379,7 @@ namespace WindowShade
                     }
                     if (enabled)
                     {
-                        shade.Follow(rule);
+                        shade.Follow(rule, darkness);
                         if (shade.PositionError != 0)
                         {
                             _targetIssues[target] = PermissionDiagnostics.PositionFailure(shade.PositionError);
@@ -370,7 +402,8 @@ namespace WindowShade
                     int count = _bindings.Count(pair => pair.Value == rule && _shades.ContainsKey(pair.Key) && _shades[pair.Key].Visible && !_targetIssues.ContainsKey(pair.Key));
                     ActiveCount += count;
                     var issue = _bindings.Where(pair => pair.Value == rule && _targetIssues.ContainsKey(pair.Key)).Select(pair => _targetIssues[pair.Key]).FirstOrDefault();
-                    bool attention = !Paused && rule.Enabled && rule.Darkness > 0 && EditingRule != rule.Id && issue != null;
+                    int darkness = rule.EffectiveDarkness(rule == foregroundRule);
+                    bool attention = !Paused && rule.Enabled && darkness > 0 && EditingRule != rule.Id && issue != null;
                     if (attention)
                     {
                         AttentionCount++;
@@ -379,7 +412,8 @@ namespace WindowShade
                             AccessNotice = rule.DisplayName + "：" + issue;
                         }
                     }
-                    rule.Info = Paused ? "已全部暂停" : !rule.Enabled ? "规则已停用" : RuleFor(_peekTarget) == rule ? "临时看清 · 松键恢复" : rule.Darkness == 0 ? "暗度 0% · 无遮罩" : attention ? "遮罩未确认 · 请查看底部提示" : count > 0 ? "暗度 " + rule.Darkness + "% · 跟随 " + count + " 个窗口" : "等待窗口 / 窗口已最小化";
+                    string mode = rule.AutoDimming?.Enabled == true ? (rule == foregroundRule ? "正在使用" : "后台") + " · " : "";
+                    rule.Info = Paused ? "已全部暂停" : !rule.Enabled ? "规则已停用" : RuleFor(_peekTarget) == rule ? "临时看清 · 松键恢复" : attention ? "遮罩未确认 · 请查看底部提示" : !_bindings.Any(pair => pair.Value == rule && Native.Usable(pair.Key)) ? "等待窗口 / 窗口已最小化" : mode + "暗度 " + darkness + "%" + (darkness == 0 ? " · 无遮罩" : " · 跟随 " + count + " 个窗口");
                 }
                 LastError = null;
             }

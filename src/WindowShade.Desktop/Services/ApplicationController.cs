@@ -64,6 +64,12 @@ namespace WindowShade
                 _controls.DarknessSlider.Minimum = AppDefaults.MinimumDarkness;
                 _controls.DarknessSlider.Maximum = AppDefaults.MaximumDarkness;
                 _controls.DarknessSlider.TickFrequency = AppDefaults.DarknessStep;
+                foreach (var slider in new[] { _controls.ForegroundSlider, _controls.BackgroundSlider })
+                {
+                    slider.Minimum = AppDefaults.MinimumDarkness;
+                    slider.Maximum = AppDefaults.MaximumDarkness;
+                    slider.TickFrequency = AppDefaults.DarknessStep;
+                }
                 _controls.DarknessMinLabel.Text = AppDefaults.MinimumDarkness + "% · 原始亮度";
                 _controls.DarknessMaxLabel.Text = AppDefaults.MaximumDarkness + "% · 深度调暗";
                 app.MainWindow = _window;
@@ -176,6 +182,10 @@ namespace WindowShade
                     _engine.Tick();
                 };
                 _controls.EnabledCheck.Checked += EnabledChanged;
+                _controls.AutoDimmingCheck.Checked += AutoDimmingChanged;
+                _controls.AutoDimmingCheck.Unchecked += AutoDimmingChanged;
+                _controls.ForegroundSlider.ValueChanged += AutoDarknessChanged;
+                _controls.BackgroundSlider.ValueChanged += AutoDarknessChanged;
                 _controls.EnabledCheck.Unchecked += EnabledChanged;
                 _controls.AllWindowsCheck.Checked += AllWindowsChanged;
                 _controls.AllWindowsCheck.Unchecked += AllWindowsChanged;
@@ -251,6 +261,34 @@ namespace WindowShade
             _engine.Tick();
         }
 
+        private void AutoDimmingChanged(object sender, RoutedEventArgs e)
+        {
+            if (_updating || Selected == null)
+            {
+                return;
+            }
+            Selected.AutoDimming = Selected.AutoDimming ?? new AutoDimmingOptions();
+            Selected.AutoDimming.Enabled = _controls.AutoDimmingCheck.IsChecked == true;
+            _quick?.EndPeek();
+            UpdateDetails();
+            ScheduleSave();
+            _engine.Tick();
+        }
+
+        private void AutoDarknessChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        {
+            if (_updating || Selected?.AutoDimming?.Enabled != true)
+            {
+                return;
+            }
+            Selected.AutoDimming.ForegroundDarkness = (int)_controls.ForegroundSlider.Value;
+            Selected.AutoDimming.BackgroundDarkness = (int)_controls.BackgroundSlider.Value;
+            _controls.ForegroundLabel.Text = Selected.AutoDimming.ForegroundDarkness + "%";
+            _controls.BackgroundLabel.Text = Selected.AutoDimming.BackgroundDarkness + "%";
+            ScheduleSave();
+            _engine.Tick();
+        }
+
         private void AllWindowsChanged(object sender, RoutedEventArgs e)
         {
             if (_updating || Selected == null)
@@ -289,6 +327,15 @@ namespace WindowShade
                 _controls.EnabledCheck.IsChecked = r.Enabled;
                 _controls.DarknessSlider.Value = r.Darkness;
                 _controls.DarknessLabel.Text = r.Darkness + "%";
+                bool automatic = r.AutoDimming?.Enabled == true;
+                var options = r.AutoDimming ?? new AutoDimmingOptions();
+                _controls.AutoDimmingCheck.IsChecked = automatic;
+                _controls.DarknessSlider.IsEnabled = !automatic;
+                _controls.AutoDimmingPanel.Visibility = automatic ? Visibility.Visible : Visibility.Collapsed;
+                _controls.ForegroundSlider.Value = options.ForegroundDarkness;
+                _controls.BackgroundSlider.Value = options.BackgroundDarkness;
+                _controls.ForegroundLabel.Text = options.ForegroundDarkness + "%";
+                _controls.BackgroundLabel.Text = options.BackgroundDarkness + "%";
                 _controls.AllWindowsCheck.IsChecked = r.AllWindows;
                 _controls.AreaCombo.SelectedIndex = r.ClientOnly ? 1 : 0;
                 _controls.RegionLabel.Text = r.X == 0 && r.Y == 0 && r.Width == 1 && r.Height == 1 ? "当前覆盖完整范围，可框选聊天内容或视频区域。" : String.Format("局部范围：左 {0:0}% · 上 {1:0}% · 宽 {2:0}% · 高 {3:0}%", r.X * 100, r.Y * 100, r.Width * 100, r.Height * 100);

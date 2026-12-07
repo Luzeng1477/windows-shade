@@ -40,7 +40,7 @@ namespace WindowShade
             }
         }
 
-        internal void Follow(RuleViewModel rule)
+        internal void Follow(RuleViewModel rule, int darkness)
         {
             PositionError = 0;
             if (!Native.Usable(Target))
@@ -54,7 +54,7 @@ namespace WindowShade
                 Hide();
                 return;
             }
-            double alpha = rule.Darkness / WindowGeometry.PercentScale;
+            double alpha = darkness / WindowGeometry.PercentScale;
             if (Math.Abs(Opacity - alpha) > .001)
             {
                 Opacity = alpha;
