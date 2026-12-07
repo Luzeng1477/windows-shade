@@ -230,6 +230,9 @@ namespace WindowShade
                             check(h != IntPtr.Zero && (Native.GetWindowLongPtr(h, Native.ExStyle).ToInt64() & Native.Topmost) != 0, "topmost target keeps overlay in same topmost band");
                             target.TopMost = false;
                             engine.HideAll();
+                            cover.Show();
+                            AutoDimmingSelfTest.Run(target.Handle, cover.Handle, check);
+                            cover.Hide();
                             TargetPermission simulatedPermission = TargetPermission.Higher;
                             var permissionRule = new RuleViewModel { ProcessName = "PermissionTest", DisplayName = "权限测试", Darkness = 60 };
                             using (var permissionEngine = new ShadeEngine(new ObservableCollection<RuleViewModel> { permissionRule }, delegate

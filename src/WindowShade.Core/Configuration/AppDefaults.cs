@@ -6,6 +6,8 @@ namespace WindowShade
         internal const int MinimumDarkness = 0;
         internal const int MaximumDarkness = 95;
         internal const int Darkness = 55;
+        internal const int ForegroundDarkness = 20;
+        internal const int BackgroundDarkness = 80;
         internal const int DarknessStep = 5;
         internal const int MinimumStep = 1;
         internal const int MaximumStep = 20;

@@ -6,6 +6,30 @@ namespace WindowShade
 {
     internal sealed class MainWindowControls
     {
+        internal CheckBox AutoDimmingCheck
+        {
+            get;
+        }
+        internal FrameworkElement AutoDimmingPanel
+        {
+            get;
+        }
+        internal Slider ForegroundSlider
+        {
+            get;
+        }
+        internal Slider BackgroundSlider
+        {
+            get;
+        }
+        internal TextBlock ForegroundLabel
+        {
+            get;
+        }
+        internal TextBlock BackgroundLabel
+        {
+            get;
+        }
         internal Button AddButton
         {
             get;
@@ -148,6 +172,12 @@ namespace WindowShade
 
         internal MainWindowControls(Window window)
         {
+            AutoDimmingCheck = Get<CheckBox>(window, nameof(AutoDimmingCheck));
+            AutoDimmingPanel = Get<FrameworkElement>(window, nameof(AutoDimmingPanel));
+            ForegroundSlider = Get<Slider>(window, nameof(ForegroundSlider));
+            BackgroundSlider = Get<Slider>(window, nameof(BackgroundSlider));
+            ForegroundLabel = Get<TextBlock>(window, nameof(ForegroundLabel));
+            BackgroundLabel = Get<TextBlock>(window, nameof(BackgroundLabel));
             AddButton = Get<Button>(window, nameof(AddButton));
             AllWindowsCheck = Get<CheckBox>(window, nameof(AllWindowsCheck));
             AreaCombo = Get<ComboBox>(window, nameof(AreaCombo));

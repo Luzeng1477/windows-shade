@@ -185,10 +185,12 @@ namespace WindowShade
             }
             EndPeek();
             var rule = _engine.RuleFor(target);
-            rule.Darkness = Math.Max(AppDefaults.MinimumDarkness, Math.Min(AppDefaults.MaximumDarkness, rule.Darkness + amount));
+            bool foreground = _engine.IsForegroundRule(rule);
+            int darkness = rule.AdjustDarkness(foreground, amount);
             _engine.Tick();
             _changed();
-            _feedback(rule.Name + " · 暗度 " + rule.Darkness + "%");
+            string mode = rule.AutoDimming?.Enabled == true ? (foreground ? "正在使用" : "后台") + " · " : "";
+            _feedback(rule.Name + " · " + mode + "暗度 " + darkness + "%");
         }
 
         public void Dispose()

@@ -56,6 +56,7 @@ namespace WindowShade
             target.WindowClass = source.WindowClass;
             target.DisplayName = source.DisplayName;
             target.Darkness = source.Darkness;
+            target.AutoDimming = source.AutoDimming?.Copy();
             target.Enabled = source.Enabled;
             target.AllWindows = source.AllWindows;
             target.ClientOnly = source.ClientOnly;
